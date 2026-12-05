@@ -48,3 +48,25 @@ if __name__ == "__main__":
             value = seq_func(value)
         all_values.add(value)
     print(sum(all_values))
+
+    # max possible value=9999
+    # would it be possible to reverse the button operation and then just test
+    # every value?
+    # - seems hard. undoing backspace would mean inventing a number?
+    # this is one of those branching trees
+    # - start going down a path, saving results. cut off when hit max
+    def press_buttons(value: int)->None:
+        for button in buttons:
+            new_value = button(value)
+            if new_value > 9999 or new_value in all_values:
+                continue
+            all_values.add(new_value)
+    # Start with every value we have already reached. press buttons on those
+    # to find new values. retest until we dont find any new values
+    while True:
+        last_len = len(all_values)
+        for value in list(all_values):
+            press_buttons(value)
+        if len(all_values) == last_len:
+            break
+    print(sum(all_values))
