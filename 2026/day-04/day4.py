@@ -51,6 +51,7 @@ if __name__ == "__main__":
     for line in contents.split('\n'):
         num_instructions = find_min_symmetry(line)
         total_instructions += num_instructions
-        #print(num_instructions)
-        #break
     print(total_instructions)
+
+    num_instructions = find_min_symmetry(contents.replace('\n', ''))
+    print(num_instructions)
