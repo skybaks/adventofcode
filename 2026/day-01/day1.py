@@ -13,7 +13,7 @@ if __name__ == "__main__":
         counts[l_as_int] += 1
     counts_list = list(counts.items())
     print(counts_list)
-    counts_list.sort(key=lambda x: x[1], reverse=True)
+    counts_list.sort(key=lambda x: x[1], reverse=False)
     top_3 = [x[0] for x in counts_list[0:3]]
     print(top_3)
     print(math.prod(top_3))
