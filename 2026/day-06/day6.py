@@ -1,4 +1,5 @@
 import math
+import queue
 from pprint import pprint
 from copy import deepcopy
 from dataclasses import dataclass
@@ -39,9 +40,15 @@ class Quad:
                 or self.east != (-1,-1)
                 or self.west != (-1,-1))
 
+    def is_resolved(self)->bool:
+        return (self.north != (-1,-1)
+                and self.south != (-1,-1)
+                and self.east != (-1,-1)
+                and self.west != (-1,-1))
+
 
 if __name__ == "__main__":
-    with open("ex1.txt", "r") as handle:
+    with open("input.txt", "r") as handle:
         contents = handle.read().strip()
     lights: dict[int,set[int]] = {}
     for line in contents.split("\n"):
@@ -221,25 +228,95 @@ if __name__ == "__main__":
     def other_side(side: tuple[int, int], q: Quad)->tuple[int, int]:
         return tuple(set.difference(set(q.pts), side))
     # now start propogating to other quads
+    seed_quad_queue: queue.SimpleQueue[Quad] = queue.SimpleQueue()
+    seed_quad_queue.put(first_quad)
+    while not seed_quad_queue.empty():
+        seed_quad = seed_quad_queue.get()
+        for quad in quads:
+            if quad is seed_quad or quad.is_resolved():
+                continue
+            if contains_side(seed_quad.east, quad.pts):
+                quad.west = seed_quad.east
+                quad.east = other_side(quad.west, quad)
+                quad.north = (seed_quad.north_east, next(iter(set.intersection(set.difference(lights2[seed_quad.north_east].cxns, seed_quad.pts), quad.pts))))
+                resolve_quad(quad)
+                seed_quad_queue.put(quad)
+            elif contains_side(seed_quad.west, quad.pts):
+                quad.east = seed_quad.west
+                quad.west = other_side(quad.east, quad)
+                quad.north = (seed_quad.north_west, next(iter(set.intersection(set.difference(lights2[seed_quad.north_west].cxns, seed_quad.pts), quad.pts))))
+                resolve_quad(quad)
+                seed_quad_queue.put(quad)
+            elif contains_side(seed_quad.north, quad.pts):
+                quad.south = seed_quad.north
+                quad.north = other_side(quad.south, quad)
+                quad.east = (seed_quad.north_east, next(iter(set.intersection(set.difference(lights2[seed_quad.north_east].cxns, seed_quad.pts), quad.pts))))
+                resolve_quad(quad)
+                seed_quad_queue.put(quad)
+            elif contains_side(seed_quad.south, quad.pts):
+                quad.north = seed_quad.south
+                quad.south = other_side(quad.north, quad)
+                quad.east = (seed_quad.south_east, next(iter(set.intersection(set.difference(lights2[seed_quad.south_east].cxns, seed_quad.pts), quad.pts))))
+                resolve_quad(quad)
+                seed_quad_queue.put(quad)
+    #pprint(quads)
+    # find the north-west corner to start with
+    corners = [k for k, v in lights2.items() if len(v.cxns) == 2]
+    northwest_quad: Quad | None = None
+    for c in corners:
+        for quad in quads:
+            if c == quad.north_west:
+                northwest_quad = quad
+                break
+        if northwest_quad is not None:
+            break
+    else:
+        raise Exception()
+    def get_eastern_quad(q: Quad)->Quad | None:
+        for test_quad in quads:
+            if q.east[0] in test_quad.west and q.east[1] in test_quad.west:
+                return test_quad
+        return None
+    def get_southern_quad(q: Quad)->Quad | None:
+        for test_quad in quads:
+            if q.south[0] in test_quad.north and q.south[1] in test_quad.north:
+                return test_quad
+        return None
+    print("NW quad:")
+    pprint(northwest_quad)
+    first_quad_in_row = northwest_quad
+    quad = first_quad_in_row
+    # initalize first 2 rows of the grid because we fill out both at once
+    grid: list[list[int]] = [[], []]
+    grid[0] += [quad.north_west, quad.north_east]
+    grid[1] += [quad.south_west, quad.south_east]
     while True:
-        for seed_quad in quads:
-            for q in quads:
-                if q is seed_quad or not seed_quad.has_any_side():
-                    continue
-                if contains_side(seed_quad.north, q.pts):
-                    q.south = seed_quad.north
-                    q.north = other_side(q.south, q)
-                elif contains_side(seed_quad.south, q.pts):
-                    q.north = seed_quad.south
-                    q.south = other_side(q.north, q)
-                elif contains_side(seed_quad.east, q.pts):
-                    q.west = seed_quad.east
-                    q.east = other_side(q.west, q)
-                elif contains_side(seed_quad.west, q.pts):
-                    q.east = seed_quad.west
-                    q.west = other_side(q.east, q)
-        for q in quads:
-            resolve_quad(q)
-        break
-    pprint(quads)
+        quad = get_eastern_quad(quad)
+        if quad is None:
+            break
+        grid[0].append(quad.north_east)
+        grid[1].append(quad.south_east)
+    # now need to do all the lower rows
+    row_index = 2
+    while True:
+        first_quad_in_row = get_southern_quad(first_quad_in_row)
+        if first_quad_in_row is None:
+            break
+        quad = first_quad_in_row
+        grid.append([])
+        grid[row_index] += [quad.south_west, quad.south_east]
+        while True:
+            quad = get_eastern_quad(quad)
+            if quad is None:
+                break
+            grid[row_index].append(quad.south_east)
+        row_index += 1
+    #pprint(grid)
+
+    #now dump out the grid as a picture
+    text: str = ""
+    for row in grid:
+        text += " - ".join([str(num).rjust(4) for num in row]) + "\n"
+    with open("out.txt", "w") as handle:
+        handle.write(text)
     pass
